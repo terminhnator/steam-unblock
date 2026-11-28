@@ -1,6 +1,6 @@
 {
   "name": "steam-unblock",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Decky plugin that adds hosts-file overrides so Steam's store and community load on ISPs that block them",
   "type": "module",
   "scripts": {

@@ -30,11 +30,11 @@ CA_BUNDLES = [
 
 
 def _settings_path() -> str:
-    return os.path.join(decky.DECKY_SETTINGS_DIR, "settings.json")
+    return os.path.join(decky.DECKY_PLUGIN_SETTINGS_DIR, "settings.json")
 
 
 def _backup_path() -> str:
-    return os.path.join(decky.DECKY_SETTINGS_DIR, "hosts.original")
+    return os.path.join(decky.DECKY_PLUGIN_SETTINGS_DIR, "hosts.original")
 
 
 def validate_entry(ip: str, host: str) -> str | None:
@@ -66,7 +66,7 @@ def load_settings() -> dict:
 
 
 def save_settings(settings: dict) -> None:
-    os.makedirs(decky.DECKY_SETTINGS_DIR, exist_ok=True)
+    os.makedirs(decky.DECKY_PLUGIN_SETTINGS_DIR, exist_ok=True)
     tmp = _settings_path() + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(settings, f, indent=2)
@@ -124,19 +124,21 @@ def write_hosts(text: str) -> None:
 
 def backup_once() -> None:
     if os.path.exists(HOSTS_PATH) and not os.path.exists(_backup_path()):
-        os.makedirs(decky.DECKY_SETTINGS_DIR, exist_ok=True)
+        os.makedirs(decky.DECKY_PLUGIN_SETTINGS_DIR, exist_ok=True)
         shutil.copy2(HOSTS_PATH, _backup_path())
         decky.logger.info(f"Backed up original hosts file to {_backup_path()}")
 
 
 def apply_hosts(settings: dict) -> None:
-    """Make /etc/hosts match the settings: block present if enabled, absent otherwise."""
+    """Make /etc/hosts match the settings: block present if enabled, absent otherwise.
+
+    The block goes at the TOP of the file: the resolver uses the first matching
+    line, so this makes our entries win over any older lines for the same hosts.
+    """
     current = read_hosts()
     base = strip_block(current)
     if settings["enabled"] and settings["entries"]:
-        if base and not base.endswith("\n"):
-            base += "\n"
-        new = base + build_block(settings["entries"])
+        new = build_block(settings["entries"]) + base
     else:
         new = base
     if new != current:
@@ -150,7 +152,18 @@ def block_matches(settings: dict) -> bool:
     has_block = BEGIN_MARKER in current
     if not (settings["enabled"] and settings["entries"]):
         return not has_block
-    return build_block(settings["entries"]) in current
+    return current.startswith(build_block(settings["entries"]))
+
+
+def find_conflicts(settings: dict) -> list:
+    """Lines outside our block that also map one of our hostnames."""
+    managed = {e["host"] for e in settings["entries"]}
+    conflicts = []
+    for line in strip_block(read_hosts()).splitlines():
+        fields = line.split("#", 1)[0].split()
+        if len(fields) >= 2 and managed & {h.lower() for h in fields[1:]}:
+            conflicts.append(line.strip())
+    return conflicts
 
 
 def _ssl_context() -> ssl.SSLContext:
@@ -184,7 +197,11 @@ def test_one(ip: str, host: str, timeout: float = 6.0) -> dict:
 class Plugin:
     async def get_state(self) -> dict:
         settings = load_settings()
-        return {**settings, "applied": block_matches(settings)}
+        return {
+            **settings,
+            "applied": block_matches(settings),
+            "conflicts": find_conflicts(settings),
+        }
 
     async def set_enabled(self, enabled: bool) -> dict:
         settings = load_settings()

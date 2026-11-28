@@ -11,7 +11,7 @@ The default entries are:
 
 ## What it does
 
-- Writes its entries into `/etc/hosts` between `# BEGIN steam-unblock` and `# END steam-unblock`. It doesn't touch anything else in the file.
+- Writes its entries at the top of `/etc/hosts`, between `# BEGIN steam-unblock` and `# END steam-unblock`. Linux uses the first line that matches a hostname, so these entries win over any older lines for the same hosts. It doesn't touch anything else in the file, but it warns you about older lines for the same hosts.
 - Re-applies the entries every time the Deck boots, so they come back if a SteamOS update resets `/etc/hosts`.
 - Lets you turn the override on or off from the Quick Access menu. Off removes the block.
 - Lets you add, edit or delete entries on the Deck. It checks the IP and hostname format before saving.

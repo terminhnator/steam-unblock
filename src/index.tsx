@@ -16,7 +16,7 @@ import { useEffect, useState } from "react";
 import { FaUnlock } from "react-icons/fa";
 
 type Entry = { ip: string; host: string };
-type State = { enabled: boolean; entries: Entry[]; applied: boolean };
+type State = { enabled: boolean; entries: Entry[]; applied: boolean; conflicts: string[] };
 type TestResult = Entry & { ok: boolean; detail: string };
 
 declare const SteamClient: any;
@@ -183,6 +183,25 @@ function Content() {
             {status}
           </Field>
         </PanelSectionRow>
+        {state.conflicts.length > 0 && (
+          <PanelSectionRow>
+            <Field
+              label="⚠ Other lines for these hosts"
+              description={
+                <>
+                  {state.conflicts.map((c) => (
+                    <div key={c}>{c}</div>
+                  ))}
+                  <div>
+                    Steam Unblock's entries are first, so they win. Remove these from /etc/hosts if
+                    you no longer need them.
+                  </div>
+                </>
+              }
+              focusable={false}
+            />
+          </PanelSectionRow>
+        )}
         <PanelSectionRow>
           <ButtonItem
             layout="below"
