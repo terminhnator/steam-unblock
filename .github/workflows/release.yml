@@ -1,0 +1,51 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Set version from tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          jq --arg v "$VERSION" '.version = $v' package.json > package.tmp && mv package.tmp package.json
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+
+      - name: Package plugin
+        run: |
+          mkdir -p out/steam-unblock/dist
+          cp dist/index.js out/steam-unblock/dist/
+          cp main.py plugin.json package.json LICENSE README.md out/steam-unblock/
+          (cd out && zip -r ../steam-unblock.zip steam-unblock)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: steam-unblock
+          path: steam-unblock.zip
+
+      - name: Publish GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" steam-unblock.zip --title "$GITHUB_REF_NAME" --generate-notes

@@ -1,0 +1,11 @@
+{
+  "name": "Steam Unblock",
+  "author": "terminhnator",
+  "flags": ["root"],
+  "api_version": 1,
+  "publish": {
+    "tags": ["network", "root"],
+    "description": "Adds hosts-file overrides so the Steam store and community load on ISPs that block them.",
+    "image": "https://opengraph.githubassets.com/1/SteamDeckHomebrew/PluginLoader"
+  }
+}
